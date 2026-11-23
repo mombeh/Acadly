@@ -19,6 +19,12 @@
   font-size: 14px;
 }
 
+.lg {
+  height: 44px;
+  padding: 0 24px;
+  font-size: 15px;
+}
+
 .sm {
   height: 32px;
   padding: 0 12px;

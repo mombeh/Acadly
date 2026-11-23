@@ -34,11 +34,11 @@ const modules = [
   },
 ];
 
-export default function Home() {
+export default function Dashboard() {
   return (
     <div className={styles.page}>
       <section className={styles.hero}>
-        <p className={styles.eyebrow}>Welcome back</p>
+        <p className={styles.eyebrow}>Dashboard</p>
         <h2 className={styles.heroTitle}>Simplifying Academic Management.</h2>
         <p className={styles.heroText}>
           Acadly keeps academic years, classes, students, subjects, and marks in
