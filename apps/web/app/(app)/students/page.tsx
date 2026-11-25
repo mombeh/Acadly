@@ -1,4 +1,4 @@
-import { StudentsManager } from '../../components/students/students-manager';
+import { StudentsManager } from '../../../components/students/students-manager';
 
 export default function StudentsPage() {
   return <StudentsManager />;

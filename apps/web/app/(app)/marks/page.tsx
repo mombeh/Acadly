@@ -1,4 +1,4 @@
-import { MarksManager } from '../../components/marks/marks-manager';
+import { MarksManager } from '../../../components/marks/marks-manager';
 
 export default function MarksPage() {
   return <MarksManager />;
