@@ -13,17 +13,13 @@ import {
 import { z } from 'zod';
 import { createStudentSchema } from './dto/create-student.dto.js';
 import type { CreateStudentDto } from './dto/create-student.dto.js';
+import { listStudentsQuerySchema } from './dto/list-students.dto.js';
+import type { ListStudentsQueryDto } from './dto/list-students.dto.js';
 import { updateStudentSchema } from './dto/update-student.dto.js';
 import type { UpdateStudentDto } from './dto/update-student.dto.js';
 import { StudentsService } from './students.service.js';
 
 const idSchema = z.uuid('Student ID must be a valid UUID');
-
-const listStudentsQuerySchema = z.object({
-  classId: z.uuid('Class ID must be a valid UUID').optional(),
-});
-
-type ListStudentsQueryDto = z.infer<typeof listStudentsQuerySchema>;
 
 @Controller('students')
 export class StudentsController {
@@ -38,7 +34,7 @@ export class StudentsController {
   findAll(
     @Query({ schema: listStudentsQuerySchema }) query: ListStudentsQueryDto,
   ) {
-    return this.studentsService.findAll(query.classId);
+    return this.studentsService.findAll(query);
   }
 
   @Get(':id')
