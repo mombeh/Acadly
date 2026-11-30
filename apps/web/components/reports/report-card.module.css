@@ -241,12 +241,12 @@
     visibility: hidden !important;
   }
 
-  #report-card,
-  #report-card * {
+  :global(#report-card),
+  :global(#report-card) * {
     visibility: visible !important;
   }
 
-  #report-card {
+  :global(#report-card) {
     position: absolute !important;
     left: 0;
     top: 0;
@@ -258,13 +258,6 @@
     box-shadow: none;
     border: 0;
     border-radius: 0;
-  }
-
-  .headerActions,
-  .backLink,
-  .ui-card,
-  .stack > section:not(#report-card) {
-    display: none !important;
   }
 
   .report {

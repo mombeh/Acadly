@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import styles from './app-shell.module.css';
 
 const navItems = [
-  { href: '/', label: 'Dashboard' },
+  { href: '/dashboard', label: 'Dashboard' },
   { href: '/academic-years', label: 'Academic Years' },
   { href: '/classes', label: 'Classes' },
   { href: '/students', label: 'Students' },
