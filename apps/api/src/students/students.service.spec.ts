@@ -20,6 +20,7 @@ const createPrismaMock = () => ({
     findUnique: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
+    count: vi.fn(),
   },
   mark: {
     count: vi.fn(),
@@ -154,25 +155,119 @@ describe('StudentsService', () => {
   });
 
   describe('findAll', () => {
-    it('lists students ordered by last name then first name', async () => {
-      prisma.student.findMany.mockResolvedValue([record]);
+    const query = {
+      page: 1,
+      limit: 20,
+    };
 
-      await expect(service.findAll()).resolves.toEqual([record]);
+    it('returns paginated students and metadata', async () => {
+      prisma.student.findMany.mockResolvedValue([record]);
+      prisma.student.count.mockResolvedValue(1);
+
+      await expect(service.findAll(query)).resolves.toEqual({
+        data: [record],
+        meta: {
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+        },
+      });
+
       expect(prisma.student.findMany).toHaveBeenCalledWith({
-        where: undefined,
+        where: {},
         include: { class: true },
-        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
+        skip: 0,
+        take: 20,
+      });
+
+      expect(prisma.student.count).toHaveBeenCalledWith({
+        where: {},
       });
     });
 
-    it('filters students by class', async () => {
-      prisma.student.findMany.mockResolvedValue([record]);
+    it('filters by class and searches student details', async () => {
+      const searchQuery = {
+        ...query,
+        classId: classRecord.id,
+        search: 'Ada',
+      };
 
-      await expect(service.findAll(classRecord.id)).resolves.toEqual([record]);
-      expect(prisma.student.findMany).toHaveBeenCalledWith({
-        where: { classId: classRecord.id },
-        include: { class: true },
-        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      prisma.student.findMany.mockResolvedValue([record]);
+      prisma.student.count.mockResolvedValue(1);
+
+      await service.findAll(searchQuery);
+
+      expect(prisma.student.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            classId: classRecord.id,
+            OR: [
+              { firstName: { contains: 'Ada', mode: 'insensitive' } },
+              { lastName: { contains: 'Ada', mode: 'insensitive' } },
+              { studentNumber: { contains: 'Ada', mode: 'insensitive' } },
+            ],
+          },
+          skip: 0,
+          take: 20,
+        }),
+      );
+    });
+
+    it('calculates the correct offset for later pages', async () => {
+      prisma.student.findMany.mockResolvedValue([]);
+      prisma.student.count.mockResolvedValue(45);
+
+      const result = await service.findAll({
+        page: 3,
+        limit: 20,
+      });
+
+      expect(prisma.student.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          skip: 40,
+          take: 20,
+        }),
+      );
+
+      expect(result.meta.totalPages).toBe(3);
+    });
+
+    it('filters students by academic year', async () => {
+      const academicYearId = 'd0f4a0f4-0000-4000-8000-000000000000';
+
+      prisma.student.findMany.mockResolvedValue([record]);
+      prisma.student.count.mockResolvedValue(1);
+
+      await service.findAll({
+        ...query,
+        academicYearId,
+      });
+
+      expect(prisma.student.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            class: { academicYearId },
+          },
+        }),
+      );
+    });
+
+    it('returns zero total pages when no students match', async () => {
+      prisma.student.findMany.mockResolvedValue([]);
+      prisma.student.count.mockResolvedValue(0);
+
+      const result = await service.findAll(query);
+
+      expect(result).toEqual({
+        data: [],
+        meta: {
+          total: 0,
+          page: 1,
+          limit: 20,
+          totalPages: 0,
+        },
       });
     });
   });
