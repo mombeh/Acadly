@@ -49,6 +49,18 @@ export function StudentsManager() {
   const [loadError, setLoadError] = useState('');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+
+  const [pagination, setPagination] = useState<StudentListMeta>({
+    total: 0,
+    page: 1,
+    limit: 20,
+    totalPages: 0,
+  });
+
   const [form, setForm] = useState<StudentFormState>(emptyForm);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -63,29 +75,44 @@ export function StudentsManager() {
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 300);
+
+    return () => clearTimeout(timeout);
+  }, [searchTerm]);
+
+  useEffect(() => {
     let active = true;
 
     Promise.all([
-      studentsApi.list(filterClassId || undefined),
+      studentsApi.list({
+        search: debouncedSearch || undefined,
+        classId: filterClassId || undefined,
+        page,
+        limit,
+      }),
       classesApi.list(),
     ])
-      .then(([studentList, classList]) => {
-        if (!active) {
-          return;
-        }
-        setStudents(studentList);
+      .then(([studentResponse, classList]) => {
+        if (!active) return;
+
+        setStudents(studentResponse.data);
+        setPagination(studentResponse.meta);
         setClasses(classList);
+
         setForm((current) =>
           current.classId
             ? current
             : { ...current, classId: classList[0]?.id ?? '' },
         );
+
         setStatus('ready');
+        setLoadError('');
       })
       .catch((error: unknown) => {
-        if (!active) {
-          return;
-        }
+        if (!active) return;
+
         setLoadError(messageFor(error));
         setStatus('error');
       });
@@ -93,7 +120,7 @@ export function StudentsManager() {
     return () => {
       active = false;
     };
-  }, [filterClassId]);
+  }, [filterClassId, debouncedSearch, page, limit]);
 
   const refresh = useCallback(async () => {
     setStatus('loading');
