@@ -127,19 +127,21 @@ export function StudentsManager() {
     setLoadError('');
 
     try {
-      const [studentList, classList] = await Promise.all([
-        studentsApi.list(filterClassId || undefined),
-        classesApi.list(),
-      ]);
-      setStudents(studentList);
-      setClasses(classList);
+      const studentResponse = await studentsApi.list({
+        search: debouncedSearch || undefined,
+        classId: filterClassId || undefined,
+        page,
+        limit,
+      });
+
+      setStudents(studentResponse.data);
+      setPagination(studentResponse.meta);
       setStatus('ready');
     } catch (error) {
       setLoadError(messageFor(error));
       setStatus('error');
     }
-  }, [filterClassId]);
-
+  }, [filterClassId, debouncedSearch, page, limit]);
   function updateForm(patch: Partial<StudentFormState>) {
     setForm((current) => ({ ...current, ...patch }));
   }
