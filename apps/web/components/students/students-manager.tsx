@@ -6,7 +6,7 @@ import { ApiError } from '../../lib/api';
 import { classesApi } from '../../lib/classes';
 import { studentsApi } from '../../lib/students';
 import type { SchoolClass } from '../../types/class';
-import type { Student } from '../../types/student';
+import type { Student, StudentListMeta } from '../../types/student';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Feedback } from '../ui/feedback';
