@@ -403,6 +403,22 @@ export function StudentsManager() {
 
           <div className={styles.toolbar}>
             <div className={ui.field}>
+              <label className={ui.label} htmlFor="student-search">
+                Search students
+              </label>
+              <input
+                id="student-search"
+                className={ui.input}
+                type="search"
+                placeholder="Name or student number"
+                value={searchTerm}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+            <div className={ui.field}>
               <label className={ui.label} htmlFor="student-filter">
                 Filter by class
               </label>
