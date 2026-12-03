@@ -8,6 +8,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateAcademicYearDto } from './dto/create-academic-year.dto.js';
 import { UpdateAcademicYearDto } from './dto/update-academic-year.dto.js';
+import type { ListAcademicYearsQueryDto } from './dto/list-academic-years.dto.js';
 
 @Injectable()
 export class AcademicYearsService {
@@ -29,8 +30,15 @@ export class AcademicYearsService {
     }
   }
 
-  findAll() {
+  findAll(query: ListAcademicYearsQueryDto = {}) {
+    const { search } = query;
+
+    const where: Prisma.AcademicYearWhereInput = search
+      ? { name: { contains: search, mode: 'insensitive' } }
+      : {};
+
     return this.prisma.academicYear.findMany({
+      where,
       orderBy: { startDate: 'desc' },
     });
   }

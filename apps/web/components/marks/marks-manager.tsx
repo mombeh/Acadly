@@ -80,6 +80,17 @@ export function MarksManager() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim().toLowerCase());
+    }, 300);
+
+    return () => clearTimeout(timeout);
+  }, [searchTerm]);
+
   useEffect(() => {
     let active = true;
 
@@ -318,6 +329,13 @@ export function MarksManager() {
   const selectionsComplete = Boolean(yearId && classId && classSubjectId);
   const subjectLabel = selectedAssignment?.subject.name ?? 'the subject';
   const rosterReady = rosterStatus === 'ready';
+  const visibleRoster = debouncedSearch
+    ? roster.filter((row) =>
+        `${row.firstName} ${row.lastName} ${row.studentNumber}`
+          .toLowerCase()
+          .includes(debouncedSearch),
+      )
+    : roster;
 
   return (
     <div className={ui.stack}>
@@ -506,6 +524,24 @@ export function MarksManager() {
           )}
         </div>
 
+        {selectionsComplete && rosterReady && roster.length > 0 && (
+          <div className={`${ui.form} ${styles.rosterToolbar}`}>
+            <div className={ui.field}>
+              <label className={ui.label} htmlFor="marks-search">
+                Search students
+              </label>
+              <input
+                id="marks-search"
+                className={ui.input}
+                type="search"
+                placeholder="Name or student number"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
         {!selectionsComplete && (
           <div className={ui.stateBlock}>
             <p className={ui.stateTitle}>Select the marks context</p>
@@ -556,7 +592,7 @@ export function MarksManager() {
                 </tr>
               </thead>
               <tbody>
-                {roster.map((row) => {
+                {visibleRoster.map((row) => {
                   const value = scores[row.studentId] ?? '';
                   const error = scoreErrors[row.studentId];
 
@@ -602,6 +638,13 @@ export function MarksManager() {
                     </tr>
                   );
                 })}
+                {visibleRoster.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className={styles.noMatch}>
+                      No students match &ldquo;{debouncedSearch}&rdquo;.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

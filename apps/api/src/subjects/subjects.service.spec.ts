@@ -89,9 +89,27 @@ describe('SubjectsService', () => {
 
       await expect(service.findAll()).resolves.toEqual([record]);
       expect(prisma.subject.findMany).toHaveBeenCalledWith({
+        where: {},
         include: subjectInclude,
         orderBy: [{ name: 'asc' }, { code: 'asc' }],
       });
+    });
+
+    it('searches subjects by name or code', async () => {
+      prisma.subject.findMany.mockResolvedValue([record]);
+
+      await service.findAll({ search: 'math' });
+
+      expect(prisma.subject.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { name: { contains: 'math', mode: 'insensitive' } },
+              { code: { contains: 'math', mode: 'insensitive' } },
+            ],
+          },
+        }),
+      );
     });
   });
 

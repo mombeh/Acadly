@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { ClassesService } from './classes.service.js';
@@ -15,6 +16,8 @@ import { createClassSchema } from './dto/create-class.dto.js';
 import type { CreateClassDto } from './dto/create-class.dto.js';
 import { updateClassSchema } from './dto/update-class.dto.js';
 import type { UpdateClassDto } from './dto/update-class.dto.js';
+import { listClassesQuerySchema } from './dto/list-classes.dto.js';
+import type { ListClassesQueryDto } from './dto/list-classes.dto.js';
 
 const idSchema = z.uuid('Class ID must be a valid UUID');
 
@@ -28,8 +31,10 @@ export class ClassesController {
   }
 
   @Get()
-  findAll() {
-    return this.classesService.findAll();
+  findAll(
+    @Query({ schema: listClassesQuerySchema }) query: ListClassesQueryDto,
+  ) {
+    return this.classesService.findAll(query);
   }
 
   @Get(':id')

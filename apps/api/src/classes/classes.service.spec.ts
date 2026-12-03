@@ -110,9 +110,31 @@ describe('ClassesService', () => {
 
       await expect(service.findAll()).resolves.toEqual([record]);
       expect(prisma.class.findMany).toHaveBeenCalledWith({
+        where: {},
         include: { academicYear: true },
         orderBy: { createdAt: 'desc' },
       });
+    });
+
+    it('searches classes by name or academic year name', async () => {
+      prisma.class.findMany.mockResolvedValue([record]);
+
+      await service.findAll({ search: 'grade' });
+
+      expect(prisma.class.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { name: { contains: 'grade', mode: 'insensitive' } },
+              {
+                academicYear: {
+                  name: { contains: 'grade', mode: 'insensitive' },
+                },
+              },
+            ],
+          },
+        }),
+      );
     });
   });
 

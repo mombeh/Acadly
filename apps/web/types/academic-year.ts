@@ -14,3 +14,7 @@ export interface CreateAcademicYearInput {
 }
 
 export type UpdateAcademicYearInput = Partial<CreateAcademicYearInput>;
+
+export interface AcademicYearListParams {
+  search?: string;
+}

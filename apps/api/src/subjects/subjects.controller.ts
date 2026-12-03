@@ -8,12 +8,15 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { z } from 'zod';
 import { createSubjectSchema } from './dto/create-subject.dto.js';
 import type { CreateSubjectDto } from './dto/create-subject.dto.js';
 import { updateSubjectSchema } from './dto/update-subject.dto.js';
 import type { UpdateSubjectDto } from './dto/update-subject.dto.js';
+import { listSubjectsQuerySchema } from './dto/list-subjects.dto.js';
+import type { ListSubjectsQueryDto } from './dto/list-subjects.dto.js';
 import { SubjectsService } from './subjects.service.js';
 
 const idSchema = z.uuid('Subject ID must be a valid UUID');
@@ -28,8 +31,10 @@ export class SubjectsController {
   }
 
   @Get()
-  findAll() {
-    return this.subjectsService.findAll();
+  findAll(
+    @Query({ schema: listSubjectsQuerySchema }) query: ListSubjectsQueryDto,
+  ) {
+    return this.subjectsService.findAll(query);
   }
 
   @Get(':id')

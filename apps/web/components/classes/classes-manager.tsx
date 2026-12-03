@@ -54,9 +54,20 @@ export function ClassesManager() {
   const [deleteError, setDeleteError] = useState('');
   const [deletingBusy, setDeletingBusy] = useState(false);
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 300);
+
+    return () => clearTimeout(timeout);
+  }, [searchTerm]);
+
   const load = useCallback(async () => {
     const [classList, yearList, subjectList] = await Promise.all([
-      classesApi.list(),
+      classesApi.list({ search: debouncedSearch || undefined }),
       academicYearsApi.list(),
       subjectsApi.list(),
     ]);
@@ -72,13 +83,13 @@ export function ClassesManager() {
       return preferred?.id ?? '';
     });
     setStatus('ready');
-  }, []);
+  }, [debouncedSearch]);
 
   useEffect(() => {
     let active = true;
 
     Promise.all([
-      classesApi.list(),
+      classesApi.list({ search: debouncedSearch || undefined }),
       academicYearsApi.list(),
       subjectsApi.list(),
     ])
@@ -104,7 +115,7 @@ export function ClassesManager() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [debouncedSearch]);
 
   const refresh = useCallback(async () => {
     setStatus('loading');
@@ -304,17 +315,32 @@ export function ClassesManager() {
               {status === 'ready'
                 ? `${classes.length} ${
                     classes.length === 1 ? 'class' : 'classes'
-                  } configured`
+                  } ${debouncedSearch ? 'matching' : 'configured'}`
                 : 'Loading classes'}
             </p>
           </div>
-          <Button
-            variant="secondary"
-            onClick={() => void refresh()}
-            disabled={status === 'loading'}
-          >
-            Refresh
-          </Button>
+          <div className={styles.toolbar}>
+            <div className={ui.field}>
+              <label className={ui.label} htmlFor="class-search">
+                Search classes
+              </label>
+              <input
+                id="class-search"
+                className={ui.input}
+                type="search"
+                placeholder="Class or academic year"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => void refresh()}
+              disabled={status === 'loading'}
+            >
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {status === 'loading' && (
@@ -336,9 +362,13 @@ export function ClassesManager() {
 
         {status === 'ready' && classes.length === 0 && (
           <div className={ui.stateBlock}>
-            <p className={ui.stateTitle}>No classes yet</p>
+            <p className={ui.stateTitle}>
+              {debouncedSearch ? 'No matching classes' : 'No classes yet'}
+            </p>
             <p className={ui.stateText}>
-              Create a class using the form above to start enrolling students.
+              {debouncedSearch
+                ? 'Try another class name or academic year.'
+                : 'Create a class using the form above to start enrolling students.'}
             </p>
           </div>
         )}

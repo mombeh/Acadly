@@ -43,12 +43,26 @@ export function AcademicYearsManager() {
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 300);
+
+    return () => clearTimeout(timeout);
+  }, [searchTerm]);
+
   useEffect(() => {
     const controller = new AbortController();
 
     academicYearsApi
-      .list(controller.signal)
+      .list({ search: debouncedSearch || undefined }, controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) {
+          return;
+        }
         setYears(data);
         setStatus('ready');
       })
@@ -61,21 +75,23 @@ export function AcademicYearsManager() {
       });
 
     return () => controller.abort();
-  }, []);
+  }, [debouncedSearch]);
 
   const refresh = useCallback(async () => {
     setStatus('loading');
     setLoadError('');
 
     try {
-      const data = await academicYearsApi.list();
+      const data = await academicYearsApi.list({
+        search: debouncedSearch || undefined,
+      });
       setYears(data);
       setStatus('ready');
     } catch (error) {
       setLoadError(messageFor(error));
       setStatus('error');
     }
-  }, []);
+  }, [debouncedSearch]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -256,18 +272,33 @@ export function AcademicYearsManager() {
               {status === 'ready'
                 ? `${years.length} ${
                     years.length === 1 ? 'year' : 'years'
-                  } configured`
+                  } ${debouncedSearch ? 'matching' : 'configured'}`
                 : 'Loading configured years'}
             </p>
           </div>
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={() => void refresh()}
-            disabled={status === 'loading' || busy}
-          >
-            Refresh
-          </button>
+          <div className={styles.toolbar}>
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor="academic-year-search">
+                Search academic years
+              </label>
+              <input
+                id="academic-year-search"
+                className={styles.input}
+                type="search"
+                placeholder="Name or label"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => void refresh()}
+              disabled={status === 'loading' || busy}
+            >
+              Refresh
+            </button>
+          </div>
         </div>
 
         {status === 'loading' && (
@@ -294,9 +325,15 @@ export function AcademicYearsManager() {
 
         {status === 'ready' && years.length === 0 && (
           <div className={styles.stateBlock}>
-            <p className={styles.stateTitle}>No academic years yet</p>
+            <p className={styles.stateTitle}>
+              {debouncedSearch
+                ? 'No matching academic years'
+                : 'No academic years yet'}
+            </p>
             <p className={styles.stateText}>
-              Create your first academic year using the form above.
+              {debouncedSearch
+                ? 'Try another name or label.'
+                : 'Create your first academic year using the form above.'}
             </p>
           </div>
         )}

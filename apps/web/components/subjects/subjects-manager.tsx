@@ -53,11 +53,22 @@ export function SubjectsManager() {
   const [deleteError, setDeleteError] = useState('');
   const [deletingBusy, setDeletingBusy] = useState(false);
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 300);
+
+    return () => clearTimeout(timeout);
+  }, [searchTerm]);
+
   useEffect(() => {
     let active = true;
 
     subjectsApi
-      .list()
+      .list({ search: debouncedSearch || undefined })
       .then((data) => {
         if (!active) {
           return;
@@ -76,21 +87,23 @@ export function SubjectsManager() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [debouncedSearch]);
 
   const refresh = useCallback(async () => {
     setStatus('loading');
     setLoadError('');
 
     try {
-      const data = await subjectsApi.list();
+      const data = await subjectsApi.list({
+        search: debouncedSearch || undefined,
+      });
       setSubjects(data);
       setStatus('ready');
     } catch (error) {
       setLoadError(messageFor(error));
       setStatus('error');
     }
-  }, []);
+  }, [debouncedSearch]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -266,17 +279,32 @@ export function SubjectsManager() {
               {status === 'ready'
                 ? `${subjects.length} ${
                     subjects.length === 1 ? 'subject' : 'subjects'
-                  } in the catalogue`
+                  } ${debouncedSearch ? 'matching' : 'in the catalogue'}`
                 : 'Loading subjects'}
             </p>
           </div>
-          <Button
-            variant="secondary"
-            onClick={() => void refresh()}
-            disabled={status === 'loading'}
-          >
-            Refresh
-          </Button>
+          <div className={styles.toolbar}>
+            <div className={ui.field}>
+              <label className={ui.label} htmlFor="subject-search">
+                Search subjects
+              </label>
+              <input
+                id="subject-search"
+                className={ui.input}
+                type="search"
+                placeholder="Name or code"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => void refresh()}
+              disabled={status === 'loading'}
+            >
+              Refresh
+            </Button>
+          </div>
         </div>
 
         {status === 'loading' && (
@@ -298,9 +326,13 @@ export function SubjectsManager() {
 
         {status === 'ready' && subjects.length === 0 && (
           <div className={ui.stateBlock}>
-            <p className={ui.stateTitle}>No subjects yet</p>
+            <p className={ui.stateTitle}>
+              {debouncedSearch ? 'No matching subjects' : 'No subjects yet'}
+            </p>
             <p className={ui.stateText}>
-              Create a subject using the form above to assign it to classes.
+              {debouncedSearch
+                ? 'Try another subject name or code.'
+                : 'Create a subject using the form above to assign it to classes.'}
             </p>
           </div>
         )}

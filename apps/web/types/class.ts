@@ -14,3 +14,7 @@ export interface CreateClassInput {
 }
 
 export type UpdateClassInput = Partial<CreateClassInput>;
+
+export interface ClassListParams {
+  search?: string;
+}
