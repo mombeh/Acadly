@@ -12,6 +12,49 @@
   min-width: 180px;
 }
 
+.pagination {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+  flex-wrap: wrap;
+}
+
+.pageSize {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pageSize select {
+  min-width: 80px;
+}
+
+.pageInfo {
+  font-size: 0.875rem;
+  color: var(--muted-foreground, #64748b);
+}
+
+.pageActions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .pagination {
+    align-items: stretch;
+  }
+
+  .pageSize {
+    justify-content: space-between;
+  }
+
+  .pageActions {
+    justify-content: space-between;
+  }
+}
+
 .editGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

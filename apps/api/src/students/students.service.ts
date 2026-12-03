@@ -7,6 +7,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateStudentDto } from './dto/create-student.dto.js';
 import { UpdateStudentDto } from './dto/update-student.dto.js';
+import type { ListStudentsQueryDto } from './dto/list-students.dto.js';
 
 @Injectable()
 export class StudentsService {
@@ -30,12 +31,45 @@ export class StudentsService {
     }
   }
 
-  findAll(classId?: string) {
-    return this.prisma.student.findMany({
-      where: classId ? { classId } : undefined,
-      include: { class: true },
-      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
-    });
+  async findAll(query: ListStudentsQueryDto) {
+    const { search, classId, academicYearId, page, limit } = query;
+
+    const where: Prisma.StudentWhereInput = {
+      ...(classId ? { classId } : {}),
+      ...(academicYearId ? { class: { academicYearId } } : {}),
+      ...(search
+        ? {
+            OR: [
+              { firstName: { contains: search, mode: 'insensitive' } },
+              { lastName: { contains: search, mode: 'insensitive' } },
+              { studentNumber: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.student.findMany({
+        where,
+        include: { class: true },
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
+        skip,
+        take: limit,
+      }),
+      this.prisma.student.count({ where }),
+    ]);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async findOne(id: string) {

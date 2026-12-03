@@ -6,7 +6,7 @@ import { ApiError } from '../../lib/api';
 import { classesApi } from '../../lib/classes';
 import { studentsApi } from '../../lib/students';
 import type { SchoolClass } from '../../types/class';
-import type { Student } from '../../types/student';
+import type { Student, StudentListMeta } from '../../types/student';
 import { Button } from '../ui/button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { Feedback } from '../ui/feedback';
@@ -49,6 +49,18 @@ export function StudentsManager() {
   const [loadError, setLoadError] = useState('');
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+
+  const [pagination, setPagination] = useState<StudentListMeta>({
+    total: 0,
+    page: 1,
+    limit: 20,
+    totalPages: 0,
+  });
+
   const [form, setForm] = useState<StudentFormState>(emptyForm);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -63,29 +75,44 @@ export function StudentsManager() {
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+    }, 300);
+
+    return () => clearTimeout(timeout);
+  }, [searchTerm]);
+
+  useEffect(() => {
     let active = true;
 
     Promise.all([
-      studentsApi.list(filterClassId || undefined),
+      studentsApi.list({
+        search: debouncedSearch || undefined,
+        classId: filterClassId || undefined,
+        page,
+        limit,
+      }),
       classesApi.list(),
     ])
-      .then(([studentList, classList]) => {
-        if (!active) {
-          return;
-        }
-        setStudents(studentList);
+      .then(([studentResponse, classList]) => {
+        if (!active) return;
+
+        setStudents(studentResponse.data);
+        setPagination(studentResponse.meta);
         setClasses(classList);
+
         setForm((current) =>
           current.classId
             ? current
             : { ...current, classId: classList[0]?.id ?? '' },
         );
+
         setStatus('ready');
+        setLoadError('');
       })
       .catch((error: unknown) => {
-        if (!active) {
-          return;
-        }
+        if (!active) return;
+
         setLoadError(messageFor(error));
         setStatus('error');
       });
@@ -93,26 +120,28 @@ export function StudentsManager() {
     return () => {
       active = false;
     };
-  }, [filterClassId]);
+  }, [filterClassId, debouncedSearch, page, limit]);
 
   const refresh = useCallback(async () => {
     setStatus('loading');
     setLoadError('');
 
     try {
-      const [studentList, classList] = await Promise.all([
-        studentsApi.list(filterClassId || undefined),
-        classesApi.list(),
-      ]);
-      setStudents(studentList);
-      setClasses(classList);
+      const studentResponse = await studentsApi.list({
+        search: debouncedSearch || undefined,
+        classId: filterClassId || undefined,
+        page,
+        limit,
+      });
+
+      setStudents(studentResponse.data);
+      setPagination(studentResponse.meta);
       setStatus('ready');
     } catch (error) {
       setLoadError(messageFor(error));
       setStatus('error');
     }
-  }, [filterClassId]);
-
+  }, [filterClassId, debouncedSearch, page, limit]);
   function updateForm(patch: Partial<StudentFormState>) {
     setForm((current) => ({ ...current, ...patch }));
   }
@@ -361,8 +390,8 @@ export function StudentsManager() {
             <h2 className={ui.cardTitle}>Students</h2>
             <p className={ui.cardSubtitle}>
               {status === 'ready'
-                ? `${students.length} ${
-                    students.length === 1 ? 'student' : 'students'
+                ? `${pagination.total} ${
+                    pagination.total === 1 ? 'student' : 'students'
                   } ${
                     selectedFilterClass
                       ? `in ${selectedFilterClass.name}`
@@ -374,6 +403,22 @@ export function StudentsManager() {
 
           <div className={styles.toolbar}>
             <div className={ui.field}>
+              <label className={ui.label} htmlFor="student-search">
+                Search students
+              </label>
+              <input
+                id="student-search"
+                className={ui.input}
+                type="search"
+                placeholder="Name or student number"
+                value={searchTerm}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
+            <div className={ui.field}>
               <label className={ui.label} htmlFor="student-filter">
                 Filter by class
               </label>
@@ -382,7 +427,7 @@ export function StudentsManager() {
                 className={ui.select}
                 value={filterClassId}
                 onChange={(event) => {
-                  setStatus('loading');
+                  setPage(1);
                   setFilterClassId(event.target.value);
                 }}
                 disabled={status === 'loading' && students.length === 0}
@@ -425,14 +470,18 @@ export function StudentsManager() {
         {status === 'ready' && students.length === 0 && (
           <div className={ui.stateBlock}>
             <p className={ui.stateTitle}>
-              {filterClassId
-                ? 'No students in this class'
-                : 'No students registered'}
+              {debouncedSearch
+                ? 'No matching students found'
+                : filterClassId
+                  ? 'No students in this class'
+                  : 'No students registered'}
             </p>
             <p className={ui.stateText}>
-              {filterClassId
-                ? 'Try another class filter or register a student above.'
-                : 'Register a student using the form above.'}
+              {debouncedSearch
+                ? 'Try another name or student number.'
+                : filterClassId
+                  ? 'Try another class filter or register a student above.'
+                  : 'Register a student using the form above.'}
             </p>
             {filterClassId && (
               <Button variant="secondary" onClick={() => setFilterClassId('')}>
@@ -443,54 +492,104 @@ export function StudentsManager() {
         )}
 
         {status === 'ready' && students.length > 0 && (
-          <div className={ui.tableWrapper}>
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Student number</th>
-                  <th scope="col">Name</th>
-                  <th scope="col">Class</th>
-                  <th scope="col" className={ui.actionsHeader}>
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {students.map((student) => (
-                  <tr key={student.id}>
-                    <td className={ui.mono}>{student.studentNumber}</td>
-                    <td className={ui.nameCell}>
-                      {student.firstName} {student.lastName}
-                    </td>
-                    <td>
-                      <span className={ui.badge}>{student.class.name}</span>
-                    </td>
-                    <td>
-                      <div className={ui.rowActions}>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => openEdit(student)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={() => {
-                            setDeleteError('');
-                            setDeleting(student);
-                          }}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    </td>
+          <>
+            <div className={ui.tableWrapper}>
+              <table className={ui.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Student number</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Class</th>
+                    <th scope="col" className={ui.actionsHeader}>
+                      Actions
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {students.map((student) => (
+                    <tr key={student.id}>
+                      <td className={ui.mono}>{student.studentNumber}</td>
+                      <td className={ui.nameCell}>
+                        {student.firstName} {student.lastName}
+                      </td>
+                      <td>
+                        <span className={ui.badge}>{student.class.name}</span>
+                      </td>
+                      <td>
+                        <div className={ui.rowActions}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openEdit(student)}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() => {
+                              setDeleteError('');
+                              setDeleting(student);
+                            }}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {pagination.total > 0 && (
+              <div className={styles.pagination}>
+                <div className={styles.pageSize}>
+                  <label className={ui.label} htmlFor="student-page-size">
+                    Rows per page
+                  </label>
+                  <select
+                    id="student-page-size"
+                    className={ui.select}
+                    value={limit}
+                    onChange={(event) => {
+                      setLimit(Number(event.target.value));
+                      setPage(1);
+                    }}
+                  >
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                  </select>
+                </div>
+
+                <span className={styles.pageInfo}>
+                  Page {pagination.page} of {pagination.totalPages}
+                </span>
+
+                <div className={styles.pageActions}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => setPage((current) => current - 1)}
+                  >
+                    Previous
+                  </Button>
+
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={page >= pagination.totalPages}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </section>
 

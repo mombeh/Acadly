@@ -54,6 +54,17 @@ export function ClassResultsManager() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim().toLowerCase());
+    }, 300);
+
+    return () => clearTimeout(timeout);
+  }, [searchTerm]);
+
   useEffect(() => {
     let active = true;
 
@@ -130,6 +141,13 @@ export function ClassResultsManager() {
     (classRecord) => classRecord.id === classId,
   );
   const students = results?.students ?? [];
+  const visibleStudents = debouncedSearch
+    ? students.filter((student) =>
+        `${student.firstName} ${student.lastName} ${student.studentNumber}`
+          .toLowerCase()
+          .includes(debouncedSearch),
+      )
+    : students;
   const completeStudents = students.filter((student) => student.isComplete);
   const incompleteStudents = students.filter((student) => !student.isComplete);
 
@@ -250,6 +268,21 @@ export function ClassResultsManager() {
                 : 'Select a class to view results'}
             </p>
           </div>
+          {classId && resultsStatus === 'ready' && students.length > 0 && (
+            <div className={ui.field}>
+              <label className={ui.label} htmlFor="reports-search">
+                Search students
+              </label>
+              <input
+                id="reports-search"
+                className={ui.input}
+                type="search"
+                placeholder="Name or student number"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
+          )}
         </div>
 
         {!classId && (
@@ -352,7 +385,7 @@ export function ClassResultsManager() {
                     </tr>
                   </thead>
                   <tbody>
-                    {students.map((student) => (
+                    {visibleStudents.map((student) => (
                       <tr key={student.studentId}>
                         <td className={styles.rankCell}>
                           {formatRank(student.rank)}
@@ -388,6 +421,13 @@ export function ClassResultsManager() {
                         </td>
                       </tr>
                     ))}
+                    {visibleStudents.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className={styles.noMatch}>
+                          No students match &ldquo;{debouncedSearch}&rdquo;.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>

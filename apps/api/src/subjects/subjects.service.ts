@@ -7,6 +7,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateSubjectDto } from './dto/create-subject.dto.js';
 import { UpdateSubjectDto } from './dto/update-subject.dto.js';
+import type { ListSubjectsQueryDto } from './dto/list-subjects.dto.js';
 
 const subjectInclude = {
   classSubjects: {
@@ -29,8 +30,20 @@ export class SubjectsService {
     }
   }
 
-  findAll() {
+  findAll(query: ListSubjectsQueryDto = {}) {
+    const { search } = query;
+
+    const where: Prisma.SubjectWhereInput = search
+      ? {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { code: { contains: search, mode: 'insensitive' } },
+          ],
+        }
+      : {};
+
     return this.prisma.subject.findMany({
+      where,
       include: subjectInclude,
       orderBy: [{ name: 'asc' }, { code: 'asc' }],
     });

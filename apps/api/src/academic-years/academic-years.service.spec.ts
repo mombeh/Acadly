@@ -100,8 +100,21 @@ describe('AcademicYearsService', () => {
 
       await expect(service.findAll()).resolves.toEqual([record]);
       expect(prisma.academicYear.findMany).toHaveBeenCalledWith({
+        where: {},
         orderBy: { startDate: 'desc' },
       });
+    });
+
+    it('searches academic years by name', async () => {
+      prisma.academicYear.findMany.mockResolvedValue([record]);
+
+      await service.findAll({ search: '2024' });
+
+      expect(prisma.academicYear.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { name: { contains: '2024', mode: 'insensitive' } },
+        }),
+      );
     });
   });
 

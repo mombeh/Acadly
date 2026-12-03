@@ -22,3 +22,7 @@ export interface CreateSubjectInput {
 }
 
 export type UpdateSubjectInput = Partial<CreateSubjectInput>;
+
+export interface SubjectListParams {
+  search?: string;
+}

@@ -7,6 +7,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateClassDto } from './dto/create-class.dto.js';
 import { UpdateClassDto } from './dto/update-class.dto.js';
+import type { ListClassesQueryDto } from './dto/list-classes.dto.js';
 
 @Injectable()
 export class ClassesService {
@@ -28,8 +29,24 @@ export class ClassesService {
     }
   }
 
-  findAll() {
+  findAll(query: ListClassesQueryDto = {}) {
+    const { search } = query;
+
+    const where: Prisma.ClassWhereInput = search
+      ? {
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            {
+              academicYear: {
+                name: { contains: search, mode: 'insensitive' },
+              },
+            },
+          ],
+        }
+      : {};
+
     return this.prisma.class.findMany({
+      where,
       include: { academicYear: true },
       orderBy: { createdAt: 'desc' },
     });
