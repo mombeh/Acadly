@@ -390,8 +390,8 @@ export function StudentsManager() {
             <h2 className={ui.cardTitle}>Students</h2>
             <p className={ui.cardSubtitle}>
               {status === 'ready'
-                ? `${students.length} ${
-                    students.length === 1 ? 'student' : 'students'
+                ? `${pagination.total} ${
+                    pagination.total === 1 ? 'student' : 'students'
                   } ${
                     selectedFilterClass
                       ? `in ${selectedFilterClass.name}`
