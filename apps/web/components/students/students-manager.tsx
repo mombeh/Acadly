@@ -413,8 +413,8 @@ export function StudentsManager() {
                 placeholder="Name or student number"
                 value={searchTerm}
                 onChange={(event) => {
-                  setSearchTerm(event.target.value);
                   setPage(1);
+                  setFilterClassId(event.target.value);
                 }}
               />
             </div>
@@ -470,14 +470,18 @@ export function StudentsManager() {
         {status === 'ready' && students.length === 0 && (
           <div className={ui.stateBlock}>
             <p className={ui.stateTitle}>
-              {filterClassId
-                ? 'No students in this class'
-                : 'No students registered'}
+              {debouncedSearch
+                ? 'No matching students found'
+                : filterClassId
+                  ? 'No students in this class'
+                  : 'No students registered'}
             </p>
             <p className={ui.stateText}>
-              {filterClassId
-                ? 'Try another class filter or register a student above.'
-                : 'Register a student using the form above.'}
+              {debouncedSearch
+                ? 'Try another name or student number.'
+                : filterClassId
+                  ? 'Try another class filter or register a student above.'
+                  : 'Register a student using the form above.'}
             </p>
             {filterClassId && (
               <Button variant="secondary" onClick={() => setFilterClassId('')}>
